@@ -1,5 +1,8 @@
 import ExcelJS, { type CellValue } from 'exceljs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
+import { cloud, readPrivate, removeWorkbook, writePrivate } from './storage.js'
+import { randomUUID } from 'node:crypto'
+import { fromBufferPromise } from 'yauzl'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -163,26 +166,107 @@ function parseSheet(sheet: import('exceljs').Worksheet, shop: string) {
   return rows
 }
 
-async function load() {
+export const maxBytes = 5 * 1024 * 1024
+
+// Lee el ZIP en serie antes de que ExcelJS expanda el libro completo en memoria.
+async function validateArchive(bytes: Buffer) {
+  if (!bytes.length || bytes.length > maxBytes || bytes.readUInt32LE(0) !== 0x04034b50) throw Error('Formato')
+  const zip = await fromBufferPromise(bytes, { lazyEntries: true })
+  try {
+    let total = 0
+    let workbook = false
+    let types = false
+    if (zip.entryCount > 1500) throw Error('Demasiadas entradas')
+    for await (const entry of zip.eachEntry()) {
+      if (entry.isEncrypted() || /vbaProject\.bin$/i.test(entry.fileName))
+        throw Error('Contenido no admitido')
+      if (entry.fileName === 'xl/workbook.xml') workbook = true
+      if (entry.fileName === '[Content_Types].xml') types = true
+      if (entry.fileName.endsWith('/')) continue
+      if (total + entry.uncompressedSize > 48 * 1024 * 1024) throw Error('Libro demasiado grande')
+      const stream = await zip.openReadStreamPromise(entry)
+      for await (const chunk of stream) {
+        total += chunk.length
+        if (total > 48 * 1024 * 1024) throw Error('Libro demasiado grande')
+      }
+    }
+    if (!workbook || !types) throw Error('Formato')
+  } finally {
+    zip.close()
+  }
+}
+
+export async function parseReport(bytes: Buffer, modified: string) {
+  await validateArchive(bytes)
   const book = new ExcelJS.Workbook()
-  await book.xlsx.readFile(file)
+  await book.xlsx.load(new Uint8Array(bytes).buffer)
   const sheets = book.worksheets.filter((s) => s.state === 'visible' && Object.hasOwn(sources, key(s.name)))
   const rows = sheets.flatMap((sheet) => parseSheet(sheet, sources[key(sheet.name)]))
   rows.sort((a, b) => b.date.localeCompare(a.date))
-  if (!sheets.length) throw Error('Sin hojas compatibles')
-  return { rows, sheets: sheets.map((s) => s.name.trim()), modified: (await stat(file)).mtime.toISOString() }
+  if (!sheets.length || !rows.length) throw Error('Sin registros compatibles')
+  return { rows, sheets: sheets.map((s) => s.name.trim()), modified }
 }
-let cached: ReturnType<typeof load> | undefined
-let version = ''
+
+export type Report = Awaited<ReturnType<typeof parseReport>>
+type Active = { id: string; modified: string; previous?: string }
+
+async function source(): Promise<Active | null> {
+  const saved = await readPrivate('active.json')
+  if (saved) {
+    const active: Active = JSON.parse(saved.toString())
+    if (!/^[a-f0-9-]{36}$/.test(active.id) || !Number.isFinite(Date.parse(active.modified))) {
+      throw Error('Referencia inválida')
+    }
+    return active
+  }
+  if (cloud) return null
+  try {
+    const { size, mtime } = await stat(file)
+    return { id: 'local:' + size + ':' + mtime.getTime(), modified: mtime.toISOString() }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
+
+let cache: { id: string; result: Promise<Report> } | undefined
+
 export async function report() {
-  const { size, mtimeMs } = await stat(file)
-  const next = size + '-' + mtimeMs
-  if (!cached || version !== next) {
-    version = next
-    cached = load().catch((error) => {
-      if (version === next) cached = undefined
-      throw error
+  const active = await source()
+  if (!active) return null
+  if (cache?.id !== active.id) {
+    const id = active.id
+    const result = (async () => {
+      const content = id.startsWith('local:') ? await readFile(file) : await readPrivate(id + '.xlsx')
+      if (!content) throw Error('Archivo ausente')
+      return parseReport(content, active.modified)
+    })()
+    cache = { id, result }
+    result.catch(() => {
+      if (cache?.id === id) cache = undefined
     })
   }
-  return cached
+  return cache.result
+}
+
+export async function activeId() {
+  return (await source())?.id ?? null
+}
+
+export async function publish(bytes: Buffer, data: Report, expected: string | null) {
+  const current = await source()
+  if ((current?.id ?? null) !== expected) return false
+  const id = randomUUID()
+  const previous = current?.id.startsWith('local:') ? undefined : current?.id
+  await writePrivate(id + '.xlsx', bytes)
+  // Solo se cambia la referencia una vez guardado el libro íntegro.
+  await writePrivate(
+    'active.json',
+    Buffer.from(JSON.stringify({ id, modified: data.modified, previous })),
+    true,
+  )
+  cache = { id, result: Promise.resolve(data) }
+  if (current?.previous)
+    await removeWorkbook(current.previous).catch(() => console.warn('Respaldo pendiente de depurar'))
+  return true
 }

@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   BookOpen,
   FileSpreadsheet,
+  Upload,
   Menu,
   CircleHelp,
   X,
@@ -48,6 +49,7 @@ import { DetailCard, Table, initialList, partsStatus, searchRows } from './recor
 import { Workshops } from './workshops'
 import './style.css'
 import './navigation.css'
+import { ExcelUpload } from './upload'
 
 function Logo() {
   return (
@@ -181,10 +183,7 @@ function Account({ logout }: { logout: () => void }) {
       <h4>
         <UserRound /> Administrador · admin
       </h4>
-      <p>
-        Usa al menos 12 caracteres. Al cambiar la contraseña se cerrarán todas las sesiones y se eliminará el
-        archivo de acceso inicial.
-      </p>
+      <p>Usa al menos 12 caracteres. Al cambiar la contraseña se cerrarán todas las sesiones.</p>
       <label>
         Contraseña actual
         <input type="password" name="previous" autoComplete="current-password" maxLength={256} required />
@@ -290,11 +289,13 @@ function daysRange(days: number | null) {
 
 function Dashboard({
   data,
+  apply,
   refresh,
   busy,
   logout,
 }: {
   data: Data
+  apply: (next: Data) => void
   refresh: () => void
   busy: boolean
   logout: () => void
@@ -496,6 +497,10 @@ function Dashboard({
                       <UserRound />
                       Mi cuenta
                     </button>
+                    <button onClick={() => open('Subir Excel')}>
+                      <Upload />
+                      Subir Excel
+                    </button>
                     <button onClick={() => open('Fuente de datos')}>
                       <Database />
                       Fuente de datos
@@ -569,6 +574,9 @@ function Dashboard({
                 <FileSpreadsheet size={16} />
                 Excel · {shortDate(source.day)}
                 <span className="source-time">{source.label.split(' · ')[1]}</span>
+              </button>
+              <button className="link upload-link" onClick={() => open('Subir Excel')}>
+                <Upload size={16} /> Subir Excel
               </button>
               <span>Corte por confirmar</span>
               <span className="source-days">Días guardados en Excel</span>
@@ -796,10 +804,12 @@ function Dashboard({
                 </button>
               </div>
             </>
+          ) : modal === 'Subir Excel' ? (
+            <ExcelUpload report={data} apply={apply} expired={refresh} cancel={() => setModal('')} />
           ) : modal === 'Fuente de datos' ? (
             <>
               <h4>
-                <FileSpreadsheet size={20} /> Reporte MTTO Riviera Maya 2026
+                <FileSpreadsheet size={20} /> Reporte de mantenimiento
               </h4>
               <p>Última modificación del archivo · {source.label}</p>
               <p>
@@ -894,9 +904,24 @@ function App() {
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const revision = useRef(0)
+  const [firstUpload, setFirstUpload] = useState(false)
+  const [generation, setGeneration] = useState(0)
+  const [published, setPublished] = useState(false)
+  function apply(next: Data) {
+    revision.current++
+    setFirstUpload(false)
+    setBusy(false)
+    setError('')
+    setData(next)
+    setGeneration((n) => n + 1)
+    setPublished(true)
+    window.scrollTo({ top: 0 })
+  }
   async function load() {
     const current = ++revision.current
+    setPublished(false)
     setBusy(true)
+    setFirstUpload(false)
     setLogin(false)
     setError('')
     try {
@@ -906,6 +931,7 @@ function App() {
       if (current !== revision.current) return
       setData(undefined)
       if (code === 401) setLogin(true)
+      else if (code === 404) setFirstUpload(true)
       else
         setError(
           code === 503
@@ -918,6 +944,7 @@ function App() {
   }
   async function logout() {
     revision.current++
+    setFirstUpload(false)
     setData(undefined)
     setBusy(true)
     try {
@@ -938,7 +965,39 @@ function App() {
     return () => clearInterval(timer)
   }, [data])
   if (login) return <Login onLogin={load} />
-  if (data) return <Dashboard data={data} refresh={load} busy={busy} logout={logout} />
+  if (data)
+    return (
+      <>
+        <Dashboard key={generation} data={data} apply={apply} refresh={load} busy={busy} logout={logout} />
+        {published && (
+          <aside role="status" className="excel-success">
+            <FileSpreadsheet size={19} />
+            Excel actualizado · {data.rows.length} registros
+            <button aria-label="Cerrar aviso" onClick={() => setPublished(false)}>
+              <X size={18} />
+            </button>
+          </aside>
+        )}
+      </>
+    )
+  if (firstUpload)
+    return (
+      <main className="first-upload">
+        <article className="panel">
+          <Logo />
+          <h1>Sube tu primer Excel</h1>
+          <ExcelUpload apply={apply} expired={load} />
+          <div className="upload-links">
+            <button className="link" onClick={load}>
+              Actualizar datos
+            </button>
+            <button className="link" onClick={logout}>
+              Cerrar sesión
+            </button>
+          </div>
+        </article>
+      </main>
+    )
   return (
     <div className="loading">
       {busy ? (

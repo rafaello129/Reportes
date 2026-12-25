@@ -1,0 +1,188 @@
+.excel-success {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 13px;
+  padding: 5px 5px 5px 16px;
+  box-shadow: 0 6px 24px #001b2e33;
+  background: #095e57;
+  color: white;
+  font-size: 14px;
+  font-weight: 620;
+}
+.excel-success button {
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+}
+.excel-success svg {
+  flex-shrink: 0;
+}
+.first-upload {
+  min-height: 100dvh;
+  padding: 30px 15px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 70% 0, #d2f6ed, transparent 62%), var(--bg);
+}
+.first-upload .panel {
+  width: min(100%, 490px);
+  min-width: 0;
+  padding: clamp(20px, 5vw, 34px);
+}
+.first-upload .logo {
+  color: var(--ink);
+}
+.first-upload h1 {
+  margin: 26px 0 10px;
+  font-size: 26px;
+  letter-spacing: -0.035em;
+}
+.excel-upload {
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.excel-upload p {
+  margin-block: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.excel-upload [role='status']:is(p) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.excel-upload p[role='alert'] {
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #f8a129 14%, var(--panel));
+  color: var(--ink);
+  border-inline-start: 3px solid #ec941b;
+}
+.excel-picker {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 17px;
+  min-height: 68px;
+  gap: 12px;
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+  background: var(--light);
+  border-radius: 13px;
+  font-weight: 650;
+  text-align: left;
+  margin: 17px 0;
+}
+.excel-picker svg {
+  flex-shrink: 0;
+}
+.excel-picker span {
+  flex: 1;
+  min-width: 0;
+}
+.excel-upload h3 {
+  font-size: 17px;
+  margin-top: 18px;
+}
+.excel-counts {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0 20px;
+  font-size: 14px;
+  margin-top: 10px;
+}
+.excel-counts > * {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+}
+.excel-counts > :not(:nth-child(3n + 1)) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.excel-counts span:nth-child(3n + 2) {
+  color: var(--muted);
+}
+.excel-counts :is(b, strong),
+.excel-upload summary {
+  color: var(--accent);
+  font-weight: 680;
+}
+.excel-upload summary {
+  padding-block: 9px;
+  cursor: pointer;
+}
+.excel-upload ul {
+  padding: 0 15px;
+  line-height: 1.55;
+}
+.excel-actions,
+.upload-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.excel-actions:empty {
+  display: none;
+}
+.excel-actions .primary,
+dialog .excel-actions .primary {
+  margin: 0;
+  width: auto;
+  padding: 10px 15px;
+  min-height: 45px;
+  height: auto;
+  flex: 1;
+}
+.excel-actions .link,
+.upload-links button {
+  min-height: 44px;
+}
+.source-summary .link.upload-link {
+  padding: 7px 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--accent);
+  font-weight: 640;
+  min-height: 40px;
+}
+@media (max-width: 620px) {
+  .source-summary > div:has(.upload-link) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    width: 100%;
+  }
+  .source-summary .upload-link {
+    grid-area: 1 / 2 / 3 / 3;
+    min-height: 44px;
+  }
+  .source-summary > div:has(.upload-link) > span {
+    padding: 0;
+    border: none;
+  }
+  .source-summary > div:has(.upload-link) .source-days {
+    display: none;
+  }
+  .excel-upload .excel-actions .primary {
+    font-size: 14px;
+    padding-inline: 8px;
+  }
+  .excel-counts {
+    gap: 0 12px;
+    font-size: 13px;
+  }
+}

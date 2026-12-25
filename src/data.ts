@@ -1,5 +1,5 @@
-import type { report } from '../server/report'
-export type Data = Awaited<ReturnType<typeof report>>
+import type { Report } from '../server/report'
+export type Data = Report
 export type RecordRow = Data['rows'][number]
 export const statuses: Record<string, string> = {
   'En reparación': '#09b99d',
@@ -54,13 +54,18 @@ export function monthly(rows: RecordRow[], year: string) {
   }))
 }
 export async function request(path: string, body?: object) {
+  const file = body instanceof File ? body : null
   const response = await fetch(
     '/api/' + path,
     body
       ? {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Parleys': '1' },
-          body: JSON.stringify(body),
+          headers: {
+            'X-Parleys': '1',
+            'Content-Type': file ? 'application/octet-stream' : 'application/json',
+            ...(file ? { 'X-File-Modified': String(file.lastModified) } : {}),
+          },
+          body: file || JSON.stringify(body),
         }
       : {},
   )
