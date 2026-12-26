@@ -209,6 +209,29 @@ export function DetailCard({
 }
 
 const compactTable = window.matchMedia('(max-width: 760px)')
+const wideTable = window.matchMedia('(min-width: 1011px)')
+
+function useMedia(query: MediaQueryList) {
+  const [matches, setMatches] = useState(query.matches)
+  useEffect(() => {
+    const resize = () => setMatches(query.matches)
+    query.addEventListener('change', resize)
+    return () => query.removeEventListener('change', resize)
+  }, [query])
+  return matches
+}
+const sizes = [10, 20, 50, 100]
+const sizeKey = 'reportes.filasPorPagina'
+
+export function savedPageSize() {
+  try {
+    const stored = Number(localStorage.getItem(sizeKey))
+    if (sizes.includes(stored)) return stored
+  } catch {
+    // El navegador puede restringir el almacenamiento local.
+  }
+  return 20
+}
 
 const unitColumns = [
   ['id', 'Unidad'],
@@ -292,6 +315,8 @@ export function Table({
   parts,
   list,
   setList,
+  pageSize,
+  changeSize,
   scrollPosition,
   showFilters,
   filterCount,
@@ -308,6 +333,8 @@ export function Table({
   parts: boolean
   list: ListState
   setList: (next: ListState) => void
+  pageSize: number
+  changeSize: (size: number) => void
   scrollPosition?: RefObject<number>
   showFilters: () => void
   filterCount: number
@@ -329,16 +356,24 @@ export function Table({
     window.addEventListener('scrollend', remember)
     return () => window.removeEventListener('scrollend', remember)
   }, [scrollPosition])
-  const [compact, setCompact] = useState(compactTable.matches)
-  useEffect(() => {
-    const resize = () => setCompact(compactTable.matches)
-    compactTable.addEventListener('change', resize)
-    return () => compactTable.removeEventListener('change', resize)
-  }, [])
+  const compact = useMedia(compactTable)
+  const wide = useMedia(wideTable)
   const columns = parts ? partColumns : unitColumns
   const { search, sort, asc, page, chosen } = list
+  const tableTop = useRef<HTMLDivElement>(null)
   function setPage(page: number) {
-    setList({ ...list, page })
+    if (page === current) return
+    setList({ ...list, page, chosen: chosen === null ? null : undefined })
+    tableTop.current?.focus({ preventScroll: true })
+    tableTop.current?.scrollIntoView({ block: 'start' })
+  }
+  function resizeList(size: number) {
+    changeSize(size)
+    try {
+      localStorage.setItem(sizeKey, String(size))
+    } catch {
+      // Se conserva la preferencia durante la sesión aunque no se pueda persistir.
+    }
   }
   function setSearch(search: string) {
     setList({ ...list, search, page: 0 })
@@ -351,10 +386,12 @@ export function Table({
     if (y === null || y === '') return -1
     return String(x).localeCompare(String(y), 'es', { numeric: true }) * (asc ? 1 : -1)
   })
-  const size = all ? (compact ? 5 : 8) : 6
-  const current = Math.min(page, Math.max(0, Math.ceil(matches.length / size) - 1))
-  const start = current * size
-  const visible = sorted.slice(start, start + size)
+  const pages = Math.ceil(matches.length / pageSize)
+  const current = Math.min(page, Math.max(0, pages - 1))
+  const start = current * pageSize
+  const end = Math.min(start + pageSize, matches.length)
+  const visible = sorted.slice(start, end)
+  const range = (matches.length ? start + 1 : 0) + ' – ' + end + ' de ' + matches.length
   function sortBy(key: keyof RecordRow) {
     setList({ ...list, sort: key, asc: key === sort ? !asc : true, page: 0 })
   }
@@ -362,7 +399,7 @@ export function Table({
   function select(chosen: string | null) {
     setList({ ...list, chosen })
   }
-  const side = all && !compact
+  const side = all && wide
   const currentRow =
     side && chosen !== null ? (visible.find((r) => recordKey(r) === chosen) ?? visible[0]) : undefined
   const focusRef = useRef<HTMLButtonElement>(null)
@@ -432,8 +469,8 @@ export function Table({
       )}
     </label>
   )
-  const paging = Array.from({ length: Math.ceil(matches.length / size) }, (_, i) => i).filter(
-    (i) => i === 0 || i === Math.ceil(matches.length / size) - 1 || Math.abs(i - current) <= 1,
+  const paging = Array.from({ length: pages }, (_, i) => i).filter(
+    (i) => i === 0 || i === pages - 1 || Math.abs(i - current) <= 1,
   )
   return (
     <section className={'record-layout' + (currentRow ? ' with-detail' : '')}>
@@ -520,6 +557,39 @@ export function Table({
             </>
           )}
         </div>
+        <div className="page-settings" ref={tableTop} tabIndex={-1} role="group" aria-label="Paginación">
+          <label>
+            Filas por página
+            <select value={pageSize} onChange={(e) => resizeList(Number(e.target.value))}>
+              {sizes.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="page-controls">
+            {pages > 1 && (
+              <button
+                aria-label="Retroceder una página"
+                disabled={!current}
+                onClick={() => setPage(current - 1)}
+              >
+                <ChevronLeft size={17} />
+              </button>
+            )}
+            <span role="status">{matches.length ? range : '0 registros'}</span>
+            {pages > 1 && (
+              <button
+                aria-label="Avanzar una página"
+                disabled={current === pages - 1}
+                onClick={() => setPage(current + 1)}
+              >
+                <ChevronRight size={17} />
+              </button>
+            )}
+          </div>
+        </div>
         {compact ? (
           <>
             {!all && sortControl}
@@ -590,7 +660,7 @@ export function Table({
                         </i>
                         <span>
                           {r.id}
-                          {(currentRow || parts) && <small>{r.shop}</small>}
+                          <small>{r.shop}</small>
                         </span>
                       </button>
                     </td>
@@ -623,11 +693,9 @@ export function Table({
               : 'Prueba con otro texto, cambia el campo de búsqueda o revisa los filtros activos.'}
           </p>
         )}
-        {all && !!matches.length && (
-          <div className="pagination">
-            <span>
-              {start + 1} – {Math.min(start + size, matches.length)} de {matches.length}
-            </span>
+        {pages > 1 && (
+          <nav className="pagination" aria-label="Páginas de registros">
+            <span>{range}</span>
             <button aria-label="Página anterior" disabled={!current} onClick={() => setPage(current - 1)}>
               <ChevronLeft size={17} />
             </button>
@@ -645,16 +713,17 @@ export function Table({
             ))}
             <button
               aria-label="Página siguiente"
-              disabled={start + size >= matches.length}
+              disabled={current === pages - 1}
               onClick={() => setPage(current + 1)}
             >
               <ChevronRight size={17} />
             </button>
-          </div>
+          </nav>
         )}
       </article>
       {currentRow && (
         <DetailCard
+          key={recordKey(currentRow)}
           row={currentRow}
           reportRows={reportRows}
           close={() => {

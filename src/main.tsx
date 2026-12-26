@@ -45,7 +45,7 @@ import {
   months,
 } from './data'
 import { Stats, Trend, Distribution, WorkshopChart, priorityStatuses, bothPriorities, Select } from './charts'
-import { DetailCard, Table, initialList, partsStatus, searchRows } from './records'
+import { DetailCard, Table, savedPageSize, initialList, partsStatus, searchRows } from './records'
 import { Workshops } from './workshops'
 import './style.css'
 import './navigation.css'
@@ -302,6 +302,7 @@ function Dashboard({
 }) {
   const [page, setPage] = useState(0)
   const [filters, updateFilters] = useState(defaults)
+  const [pageSize, setPageSize] = useState(savedPageSize)
   const [unitsList, setUnitsList] = useState(initialList())
   const [summaryList, setSummaryList] = useState(initialList())
   const unitsScroll = useRef(0)
@@ -350,21 +351,26 @@ function Dashboard({
   const units = countUnits(rows)
   const chartYears = unique(rows.map((r) => r.date.slice(0, 4)).filter(Boolean)).reverse()
   const year = chartYears.includes(trend) ? trend : chartYears[0] || ''
+  function resetPages() {
+    const firstPage = (list: typeof unitsList) => ({ ...list, page: 0, chosen: undefined })
+    setUnitsList(firstPage)
+    setSummaryList(firstPage)
+    setPartsList(firstPage)
+    unitsScroll.current = 0
+    partsScroll.current = 0
+  }
   function setFilters(next: typeof defaults, preserveSearch = false) {
     updateFilters(next)
     const priority = next.status === bothPriorities || priorityStatuses.includes(next.status)
     if (preserveSearch) {
-      const firstPage = (list: typeof unitsList) => ({ ...list, page: 0, chosen: undefined })
-      setUnitsList(firstPage)
-      setSummaryList(firstPage)
-      setPartsList(firstPage)
+      resetPages()
     } else {
       setUnitsList(initialList(priority ? 'days' : 'date'))
       setSummaryList(initialList())
       setPartsList(initialList('days'))
+      unitsScroll.current = 0
+      partsScroll.current = 0
     }
-    unitsScroll.current = 0
-    partsScroll.current = 0
   }
   const change = (key: keyof typeof defaults) => (v: string) => {
     setFilters({ ...filters, [key]: v, ...(key === 'year' ? { month: '' } : {}) }, true)
@@ -665,6 +671,11 @@ function Dashboard({
                     unitType={filters.type}
                     changeType={change('type')}
                     list={currentList}
+                    pageSize={pageSize}
+                    changeSize={(size) => {
+                      setPageSize(size)
+                      resetPages()
+                    }}
                     setList={parts ? setPartsList : page === 1 ? setUnitsList : setSummaryList}
                     scrollPosition={scrollPosition}
                     rows={rows}
