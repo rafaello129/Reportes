@@ -593,9 +593,16 @@ export function WorkshopChart({
   const active = shops.find((s) => s.name === selection) ?? shops[0]
   const oldest = [...active.list].sort((a, b) => (b.days ?? -1) - (a.days ?? -1)).slice(0, 3)
   const group = focus || bothPriorities
-  const limit = 4
+  const limit = 5
   const shown = expanded ? shops : shops.slice(0, limit)
-  const topLate = shops.reduce((best, s) => (s.counts[0].count > best.counts[0].count ? s : best))
+  const totals = options.map((status) => pending.filter((r) => r.status === status).length)
+  const category = focus || priorityStatuses[0]
+  const index = options.indexOf(category)
+  const leader = shops.reduce((best, shop) =>
+    shop.counts[index].count > best.counts[index].count ? shop : best,
+  )
+  const leadingCount = leader.counts[index].count
+  const share = (count: number, total: number) => Number(((100 * count) / total).toFixed(1)) + '%'
   function selectWorkshop(name: string) {
     setSelection(name)
     if (window.matchMedia('(max-width: 940px)').matches) {
@@ -623,7 +630,7 @@ export function WorkshopChart({
                 setExpanded(!expanded)
               }}
             >
-              {expanded ? 'Ver menos' : 'Ver los ' + shops.length} <ChevronDown size={16} />
+              {expanded ? 'Ver menos' : 'Ver ' + shops.length + ' talleres'} <ChevronDown size={16} />
             </button>
           )}
         </div>
@@ -634,18 +641,36 @@ export function WorkshopChart({
         <div className="priority-key" role="group" aria-label="Comparar pendientes">
           {options.length > 1 && (
             <button aria-pressed={!focus} onClick={() => compare('')}>
-              Ambos
+              Todos <b>{pending.length}</b>
             </button>
           )}
-          {options.map((status) => (
+          {options.map((status, i) => (
             <button key={status} aria-pressed={focus === status} onClick={() => compare(status)}>
-              <i style={{ background: statuses[status] }} />
+              <i className={status === priorityStatuses[0] ? 'late-series' : 'parts-series'} />
               {status === priorityStatuses[0] ? 'Rezagados' : 'Refacciones'}
-              <b>{pending.filter((r) => r.status === status).length}</b>
+              <b>{totals[i]}</b>
             </button>
           ))}
         </div>
-        <div className="ranking">
+        <div className="ranking" data-single={!!focus}>
+          <div className="ranking-header" aria-hidden="true">
+            <span>Taller</span>
+            <span className="ranking-scale">
+              <span>0</span>
+              {max > 2 && <span>{Math.round(max / 2)}</span>}
+              <span>{max}</span>
+            </span>
+            {!focus && (
+              <>
+                <span>Rezagos</span>
+                <span>Refacc.</span>
+              </>
+            )}
+            <span className="ranking-summary">
+              <span>Total</span>
+              <span title="Porcentaje de los registros visibles">% total</span>
+            </span>
+          </div>
           {shown.map((shop) => (
             <div key={shop.name} className="ranking-row" data-selected={shop === active}>
               <button
@@ -666,32 +691,58 @@ export function WorkshopChart({
                         initial={{ width: 0 }}
                         animate={{ width: (100 * count) / max + '%' }}
                         transition={{ duration: reduced ? 0 : 0.4 }}
-                        style={{ '--series': statuses[status] } as React.CSSProperties}
+                        className={status === priorityStatuses[0] ? 'late-series' : 'parts-series'}
+                        tabIndex={-1}
                         title={shop.name + ' · ' + status + ' · ' + count}
                         aria-label={'Ver ' + count + ' registros de ' + shop.name + ' · ' + status}
                         onClick={() => open(shop.name, status)}
-                      >
-                        <span>{count}</span>
-                      </motion.button>
+                      />
                     ),
                 )}
               </div>
+              {!focus &&
+                shop.counts.map(({ status, count }) => (
+                  <button
+                    key={status}
+                    className="shop-breakdown"
+                    disabled={!count}
+                    title={shop.name + ' · ' + status}
+                    aria-label={shop.name + ' · ' + count + ' · ' + status}
+                    onClick={() => open(shop.name, status)}
+                  >
+                    {count || '—'}
+                  </button>
+                ))}
               <button
-                className="shop-count"
-                aria-label={'Ver ' + shop.total + ' pendientes de ' + shop.name}
+                className="shop-count ranking-summary"
+                aria-label={
+                  'Ver ' +
+                  shop.total +
+                  ' pendientes de ' +
+                  shop.name +
+                  ' · ' +
+                  share(shop.total, visible.length) +
+                  ' del total'
+                }
                 onClick={() => open(shop.name, group)}
               >
-                {shop.total}
-                <ChevronRight size={16} />
+                <b>{shop.total}</b>
+                <span>{share(shop.total, visible.length)}</span>
+                <ChevronRight size={15} />
               </button>
             </div>
           ))}
         </div>
-        {!focus && (
-          <button className="most-late" onClick={() => open(topLate.name, priorityStatuses[0])}>
-            <AlarmClock size={16} />
-            Más rezagos · {topLate.name} <b>{topLate.counts[0].count}</b>
-            <ChevronRight size={16} />
+        {shops.length > 1 && (
+          <button className="most-late" onClick={() => open(leader.name, category)}>
+            <span>
+              <b>{leader.name}</b> concentra el <b>{share(leadingCount, totals[index])}</b> de{' '}
+              {category === priorityStatuses[0] ? 'los rezagos' : 'las refacciones pendientes'}.
+            </span>
+            <strong>
+              {leadingCount} de {totals[index]}
+            </strong>
+            <ArrowRight size={16} />
           </button>
         )}
       </article>
@@ -713,7 +764,7 @@ export function WorkshopChart({
               <span className="queue-unit">
                 <b>{r.id}</b>
                 <span>
-                  <i style={{ background: statuses[r.status] }} />
+                  <i className={r.status === priorityStatuses[0] ? 'late-series' : 'parts-series'} />
                   {r.status}
                 </span>
               </span>

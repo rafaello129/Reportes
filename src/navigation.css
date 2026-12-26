@@ -420,7 +420,7 @@ dialog .filter-actions .primary {
   margin: 17px 0;
 }
 .queue-entries button {
-  grid-template-columns: 39px minmax(0, 1fr) auto 17px;
+  grid-template-columns: 54px minmax(0, 1fr) auto 17px;
   min-height: 72px;
   gap: 13px;
 }
@@ -442,55 +442,7 @@ dialog .filter-actions .primary {
 .shop-actions .primary:hover {
   background: #006c60;
 }
-.priority-key {
-  margin: 18px 0 12px;
-  gap: 7px;
-}
-.priority-key button {
-  padding: 10px 13px;
-  min-height: 42px;
-}
-.ranking {
-  margin: 0 -10px;
-  gap: 4px;
-}
-.ranking-row {
-  grid-template-columns: minmax(0, 27%) 1fr 54px;
-  gap: 14px;
-  padding: 0 10px 0 12px;
-}
-.ranking-row button {
-  min-height: 52px;
-}
-.ranking-track {
-  height: 52px;
-}
-.ranking-track:before {
-  height: 29px;
-}
-.ranking-track button:before {
-  inset: calc(50% - 14.5px) 0;
-}
-.ranking-track button,
-.shop-name {
-  font-size: 15px;
-  font-weight: 650;
-}
-.shop-count {
-  font-size: 17px;
-  gap: 11px;
-}
-.most-late {
-  min-height: 48px;
-  margin-top: 14px;
-  font-size: 15px;
-  gap: 10px;
-  padding-top: 16px;
-}
-.most-late b {
-  font-size: 17px;
-}
-.priority-key i,
+
 .queue-unit i {
   width: 9px;
   height: 9px;
@@ -525,10 +477,7 @@ dialog .filter-actions .primary {
   .source-summary .link {
     font-size: 13px;
   }
-  .priorities .priority-key button {
-    font-size: 14px;
-    padding: 8px;
-  }
+
   .workspace h2 {
     font-size: 20px;
   }
@@ -544,9 +493,7 @@ dialog .filter-actions .primary {
   .queue-entries button {
     gap: 9px;
   }
-  .ranking-row {
-    gap: 10px;
-  }
+
   .filters .select,
   .filters .square {
     padding: 0 11px;
@@ -588,11 +535,6 @@ dialog .filter-actions .primary {
   .source-summary > div + div {
     margin-left: 0;
   }
-  .ranking-row {
-    grid-template-columns: 32% minmax(0, 1fr) 41px;
-    padding: 0 7px;
-    gap: 6px;
-  }
 }
 @media (max-width: 940px) {
   .workshop-overview,
@@ -602,9 +544,7 @@ dialog .filter-actions .primary {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .priority-key button {
-    font-size: 14px;
-  }
+
   .stat-label {
     font-size: 16px;
   }
@@ -805,55 +745,7 @@ dialog .filter-actions .primary {
   .expand-shops {
     font-size: 14px;
   }
-  .ranking {
-    margin: 0 -5px;
-    gap: 4px;
-  }
-  .ranking-row {
-    padding: 0 5px;
-    gap: 6px;
-    grid-template-columns: 31% minmax(0, 1fr) 40px;
-  }
-  .ranking-row button,
-  .ranking-track {
-    height: auto;
-    min-height: 48px;
-  }
-  .shop-name {
-    font-size: 14px;
-  }
-  .shop-count {
-    gap: 2px;
-    font-size: 15px;
-  }
-  .priority-key {
-    display: flex;
-    justify-content: space-between;
-    gap: 2px;
-    margin: 13px 0 9px;
-  }
-  .priorities .priority-key button {
-    font-size: 13px;
-    gap: 5px;
-    padding: 6px;
-  }
-  .priority-key button:only-child {
-    flex: 1;
-  }
-  .ranking-track button {
-    font-size: 12px;
-  }
-  .ranking-track:before {
-    height: 24px;
-  }
-  .ranking-track button:before {
-    inset: calc(50% - 12px) 0;
-  }
-  .most-late {
-    font-size: 14px;
-    min-height: 44px;
-    gap: 7px;
-  }
+
   .workshop-overview p,
   .queue-unit span {
     font-size: 13px;
@@ -863,7 +755,7 @@ dialog .filter-actions .primary {
     font-size: 16px;
   }
   .queue-entries button {
-    grid-template-columns: 36px minmax(0, 1fr) auto 14px;
+    grid-template-columns: 48px minmax(0, 1fr) auto 14px;
     gap: 8px;
     min-height: 70px;
   }
@@ -946,20 +838,10 @@ dialog .filter-actions .primary {
   .heading p {
     font-size: 12px;
   }
-  .priority-key {
-    gap: 0;
-  }
-  .priorities .priority-key button {
-    gap: 4px;
-    font-size: 13px;
-    padding: 6px 3px;
-  }
+
   .source-summary,
   .source-summary .link {
     font-size: 12px;
-  }
-  .shop-name {
-    font-size: 13px;
   }
 }
 @media (max-width: 520px), (min-width: 681px) and (max-width: 880px) {
@@ -981,9 +863,7 @@ dialog .filter-actions .primary {
   .top nav button {
     font-size: 12px;
   }
-  .priority-key {
-    flex-wrap: wrap;
-  }
+
   .stat-label {
     font-size: 13px;
   }
